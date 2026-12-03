@@ -30,7 +30,7 @@ public class JwtServiceUnitTest {
 	
 	@BeforeEach
 	void setUp() {
-		jwtService = new JwtService();
+		jwtService = new JwtService(VALID_SECRET_KEY);
 	}
 	
 	@Test
@@ -38,7 +38,7 @@ public class JwtServiceUnitTest {
 		// Arrange
 
 		// Act
-		AuthResponse authResponse = jwtService.validateJwt(addBearer(VALID_TOKEN), VALID_SECRET_KEY);
+		AuthResponse authResponse = jwtService.validateJwt(addBearer(VALID_TOKEN));
 		
 		// Assert
 		assertAll(
@@ -52,7 +52,7 @@ public class JwtServiceUnitTest {
 		// Arrange
 
 		// Act
-		AuthResponse authResponse = jwtService.validateJwt(addBearer(VALID_TOKEN_WITH_ADMIN_ROLE), VALID_SECRET_KEY, 
+		AuthResponse authResponse = jwtService.validateJwt(addBearer(VALID_TOKEN_WITH_ADMIN_ROLE), 
 				List.of(RoleName.ROLE_USER, RoleName.ROLE_ADMIN));
 
 		// Assert
@@ -67,7 +67,7 @@ public class JwtServiceUnitTest {
 		// Arrange
 
 		// Act
-		AuthResponse authResponse = jwtService.validateJwt(addBearer(VALID_TOKEN), VALID_SECRET_KEY, List.of(RoleName.ROLE_ADMIN));
+		AuthResponse authResponse = jwtService.validateJwt(addBearer(VALID_TOKEN), List.of(RoleName.ROLE_ADMIN));
 
 		// Assert
 		assertAll(
@@ -82,7 +82,7 @@ public class JwtServiceUnitTest {
 
 		// Act
 		// Expired token (token life of only 1ms)
-		AuthResponse authResponse = jwtService.validateJwt(addBearer(EXPIRED_TOKEN), VALID_SECRET_KEY);
+		AuthResponse authResponse = jwtService.validateJwt(addBearer(EXPIRED_TOKEN));
 
 		// Assert
 		assertAll(
@@ -93,11 +93,11 @@ public class JwtServiceUnitTest {
 
 	@ParameterizedTest
 	@MethodSource("jwtValidateUnauthorizedData")
-	void when_token_invalid_JwtService_returns_UNAUTHORIZED(String Bearer, String secretKey) {
+	void when_token_invalid_JwtService_returns_UNAUTHORIZED(String Bearer) {
 		// Arrange
 		
 		// Act
-		AuthResponse authResponse = jwtService.validateJwt(Bearer, secretKey);
+		AuthResponse authResponse = jwtService.validateJwt(Bearer);
 		
 		// Assert
 		assertAll(

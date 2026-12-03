@@ -73,7 +73,7 @@ public final class JwtService {
 	private UserInfo toUserInfo(Claims claims) {
 		try {
 			int idUser = Integer.parseInt(claims.getSubject());
-			return new UserInfo(claims.get("email", String.class), idUser, extractRoles(claims));
+			return new UserInfo(claims.get("email", String.class), idUser);
 		} catch (NumberFormatException ex) {
 			throw new InvalidTokenException("Invalid subject claim");
 		}
