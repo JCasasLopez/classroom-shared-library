@@ -24,17 +24,22 @@ public final class JwtService {
 
 	private static final Logger logger = LoggerFactory.getLogger(JwtService.class);
 
-	// validateJwt() is overloaded: HEADER, KEY and TOKEN TYPE are always necessary, whereas USER ROLES 
+	private final SecretKey key;
+
+	public JwtService(String base64SecretKey) {
+		this.key = decodeBase64SecretKey(base64SecretKey);
+	}
+
+	// validateJwt() is overloaded: HEADER and TOKEN TYPE are always necessary, whereas USER ROLES 
 	// are only to access Classroom micro-service (only admins are allowed), hence the overloaded validateJwt().
 
-	public AuthResponse validateJwt(String header, String base64SecretKey) {
+	public AuthResponse validateJwt(String header) {
 		try {
-			Claims claims = parseAndValidateToken(header, base64SecretKey);
-			
+			Claims claims = parseAndValidateToken(header);
+
 			logger.info("Token validated for user: {}", claims.get("email", String.class));
-			UserInfo userInfo = toUserInfo(claims);
-			return new AuthResponse(AuthStatus.AUTHENTICATED, userInfo); 
-			
+			return new AuthResponse(AuthStatus.AUTHENTICATED, toUserInfo(claims));
+
 		} catch (InvalidTokenException ex) {
 			logger.warn("Validation failed: {}", ex.getMessage());
 			return new AuthResponse(AuthStatus.UNAUTHORIZED);
@@ -44,53 +49,56 @@ public final class JwtService {
 		}
 	}
 
-	@SuppressWarnings("unchecked")
-	public AuthResponse validateJwt(String header, String base64SecretKey, List<RoleName> validRoles) {
+	public AuthResponse validateJwt(String header, List<RoleName> validRoles) {
 		try {
-			Claims claims = parseAndValidateToken(header, base64SecretKey);
-			
-			hasAnyValidRole(validRoles, claims.get("roles", List.class));
-			
+			Claims claims = parseAndValidateToken(header);
+
+			hasAnyValidRole(validRoles, extractRoles(claims));
+
 			logger.info("Token validated for user: {}", claims.get("email", String.class));
-			UserInfo userInfo = toUserInfo(claims);
-			return new AuthResponse(AuthStatus.AUTHENTICATED, userInfo); 
-			
+			return new AuthResponse(AuthStatus.AUTHENTICATED, toUserInfo(claims));
+
 		} catch (InvalidTokenException ex) {
 			logger.warn("Validation failed: {}", ex.getMessage());
 			return new AuthResponse(AuthStatus.UNAUTHORIZED);
-			
 		} catch (UnauthorizedRoleException ex) {
 			logger.warn("Access denied: {}", ex.getMessage());
 			return new AuthResponse(AuthStatus.FORBIDDEN);
-			
 		} catch (ExpiredJwtException ex) {
 			logger.warn("Token expired: {}", ex.getMessage());
 			return new AuthResponse(AuthStatus.TOKEN_EXPIRED);
 		}
 	}
-	
+
 	private UserInfo toUserInfo(Claims claims) {
 		try {
 			int idUser = Integer.parseInt(claims.getSubject());
-			return new UserInfo(claims.get("email", String.class), idUser);
+			return new UserInfo(claims.get("email", String.class), idUser, extractRoles(claims));
 		} catch (NumberFormatException ex) {
 			throw new InvalidTokenException("Invalid subject claim");
 		}
 	}
 
-	private Claims parseAndValidateToken(String header, String base64SecretKey) {
-		SecretKey key = decodeBase64SecretKey(base64SecretKey);
-		String token = extractJwt(header);
-		Claims claims = parseJwt(token, key);
-		return claims;
+	@SuppressWarnings("unchecked")
+	private List<String> extractRoles(Claims claims) {
+		List<String> roles = claims.get("roles", List.class);
+		if (roles == null) {
+			throw new InvalidTokenException("Missing roles claim");
+		}
+		return roles;
 	}
 
-	private SecretKey decodeBase64SecretKey(String base64SecretKey) {
+	private Claims parseAndValidateToken(String header) {
+		String token = extractJwt(header);
+		return parseJwt(token);
+	}
+
+	private static SecretKey decodeBase64SecretKey(String base64SecretKey) {
 		// Convert the Base64 encoded string back into a raw byte array.
 		byte[] keyBytes = Base64.getDecoder().decode(base64SecretKey);
 
 		// Create a secure HMAC signing key from the bytes and validate its length.
-		return Keys.hmacShaKeyFor(keyBytes);			
+		return Keys.hmacShaKeyFor(keyBytes);
 	}
 
 	private String extractJwt(String authHeader) {
@@ -100,9 +108,9 @@ public final class JwtService {
 		return authHeader.substring(7);
 	}
 
-	private Claims parseJwt(String token, SecretKey key) {
+	private Claims parseJwt(String token) {
 		try {
-			Claims claims = Jwts.parser()
+			return Jwts.parser()
 
 					// Sets the key that will be used to verify the signature.
 					.verifyWith(key)
@@ -113,24 +121,23 @@ public final class JwtService {
 					// This is where all verifications happen.
 					.parseSignedClaims(token)
 					.getPayload();
-			return claims;
-			
+
 		} catch (ExpiredJwtException ex) {
-	        throw ex; 
-	        
-	    } catch (MalformedJwtException | io.jsonwebtoken.security.SecurityException ex) {
-	        throw new InvalidTokenException("Malformed or invalid signature token");
-	        
-	    } catch (Exception ex) { 
-	        throw new InvalidTokenException("Invalid token format or claims");
-	    }
+			throw ex;
+
+		} catch (MalformedJwtException | io.jsonwebtoken.security.SecurityException ex) {
+			throw new InvalidTokenException("Malformed or invalid signature token");
+
+		} catch (Exception ex) {
+			throw new InvalidTokenException("Invalid token format or claims");
+		}
 	}
 
 	private void hasAnyValidRole(List<RoleName> validRoles, List<String> rolesFoundInJwt) {
 		boolean hasValidRole = validRoles.stream()
 				.anyMatch(role -> rolesFoundInJwt.contains(role.name()));
 		if (!hasValidRole) {
-			throw new UnauthorizedRoleException(String.format("Access denied. User roles %s do not match any allowed roles: %s", rolesFoundInJwt, validRoles));	
-		} 
+			throw new UnauthorizedRoleException(String.format("Access denied. User roles %s do not match any allowed roles: %s", rolesFoundInJwt, validRoles));
+		}
 	}
 }
