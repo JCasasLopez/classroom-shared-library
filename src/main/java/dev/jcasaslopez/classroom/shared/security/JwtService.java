@@ -1,7 +1,6 @@
 package dev.jcasaslopez.classroom.shared.security;
 
 import java.util.Base64;
-import java.util.List;
 
 import javax.crypto.SecretKey;
 
@@ -12,8 +11,8 @@ import dev.jcasaslopez.classroom.shared.dto.AuthResponse;
 import dev.jcasaslopez.classroom.shared.dto.UserInfo;
 import dev.jcasaslopez.classroom.shared.enums.AuthStatus;
 import dev.jcasaslopez.classroom.shared.enums.RoleName;
-import dev.jcasaslopez.classroom.shared.exception.UnauthorizedRoleException;
 import dev.jcasaslopez.classroom.shared.exception.InvalidTokenException;
+import dev.jcasaslopez.classroom.shared.exception.UnauthorizedRoleException;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.Jwts;
@@ -30,15 +29,15 @@ public final class JwtService {
 		this.key = decodeBase64SecretKey(base64SecretKey);
 	}
 
-	// validateJwt() is overloaded: HEADER and TOKEN TYPE are always necessary, whereas USER ROLES 
+	// validateJwt() is overloaded: HEADER and TOKEN PURPOSE are always necessary, whereas USER ROLES 
 	// are only to access Classroom micro-service (only admins are allowed), hence the overloaded validateJwt().
 
 	public AuthResponse validateJwt(String header) {
 		try {
 			Claims claims = parseAndValidateToken(header);
 
-			logger.info("Token validated for user: {}", claims.get("email", String.class));
-			return new AuthResponse(AuthStatus.AUTHENTICATED, toUserInfo(claims));
+			logger.info("Token validated for user: {}", claims.getSubject());
+			return new AuthResponse(AuthStatus.AUTHENTICATED, toUserInfo(claims, extractRole(claims)));
 
 		} catch (InvalidTokenException ex) {
 			logger.warn("Validation failed: {}", ex.getMessage());
@@ -49,14 +48,15 @@ public final class JwtService {
 		}
 	}
 
-	public AuthResponse validateJwt(String header, List<RoleName> validRoles) {
+	public AuthResponse validateJwt(String header, RoleName requiredRole) {
 		try {
 			Claims claims = parseAndValidateToken(header);
+			
+			RoleName userRole = extractRole(claims);
+			hasValidRole(requiredRole, userRole);
 
-			hasAnyValidRole(validRoles, extractRoles(claims));
-
-			logger.info("Token validated for user: {}", claims.get("email", String.class));
-			return new AuthResponse(AuthStatus.AUTHENTICATED, toUserInfo(claims));
+			logger.info("Token validated for user: {}", claims.getSubject());
+			return new AuthResponse(AuthStatus.AUTHENTICATED, toUserInfo(claims, userRole));
 
 		} catch (InvalidTokenException ex) {
 			logger.warn("Validation failed: {}", ex.getMessage());
@@ -69,23 +69,25 @@ public final class JwtService {
 			return new AuthResponse(AuthStatus.TOKEN_EXPIRED);
 		}
 	}
+	
+	// Helpers
 
-	private UserInfo toUserInfo(Claims claims) {
+	private UserInfo toUserInfo(Claims claims, RoleName userRole) {
 		try {
 			int idUser = Integer.parseInt(claims.getSubject());
-			return new UserInfo(claims.get("email", String.class), idUser);
+			return new UserInfo(claims.get("email", String.class), idUser, userRole);
 		} catch (NumberFormatException ex) {
 			throw new InvalidTokenException("Invalid subject claim");
 		}
 	}
 
-	@SuppressWarnings("unchecked")
-	private List<String> extractRoles(Claims claims) {
-		List<String> roles = claims.get("roles", List.class);
-		if (roles == null) {
-			throw new InvalidTokenException("Missing roles claim");
+	private RoleName extractRole(Claims claims) {
+		String role = claims.get("role", String.class);
+		try {
+			return RoleName.valueOf(role);
+		} catch(IllegalArgumentException| NullPointerException ex) {
+			throw new InvalidTokenException("Missing or invalid role claim");
 		}
-		return roles;
 	}
 
 	private Claims parseAndValidateToken(String header) {
@@ -133,11 +135,10 @@ public final class JwtService {
 		}
 	}
 
-	private void hasAnyValidRole(List<RoleName> validRoles, List<String> rolesFoundInJwt) {
-		boolean hasValidRole = validRoles.stream()
-				.anyMatch(role -> rolesFoundInJwt.contains(role.name()));
-		if (!hasValidRole) {
-			throw new UnauthorizedRoleException(String.format("Access denied. User roles %s do not match any allowed roles: %s", rolesFoundInJwt, validRoles));
+	private void hasValidRole(RoleName requiredRole, RoleName userRole) {
+		if (requiredRole != userRole) {
+			throw new UnauthorizedRoleException(
+					String.format("User role %s does not match required role %s", userRole, requiredRole));
 		}
 	}
 }

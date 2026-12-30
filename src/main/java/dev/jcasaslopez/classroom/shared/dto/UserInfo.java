@@ -1,5 +1,7 @@
 package dev.jcasaslopez.classroom.shared.dto;
 
-public record UserInfo(String email, int idUser) {
+import dev.jcasaslopez.classroom.shared.enums.RoleName;
+
+public record UserInfo(String email, int idUser, RoleName role) {
 
 }

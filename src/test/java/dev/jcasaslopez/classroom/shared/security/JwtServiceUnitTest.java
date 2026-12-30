@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import java.util.List;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -52,8 +51,7 @@ public class JwtServiceUnitTest {
 		// Arrange
 
 		// Act
-		AuthResponse authResponse = jwtService.validateJwt(addBearer(VALID_TOKEN_WITH_ADMIN_ROLE), 
-				List.of(RoleName.ROLE_USER, RoleName.ROLE_ADMIN));
+		AuthResponse authResponse = jwtService.validateJwt(addBearer(VALID_TOKEN_WITH_ADMIN_ROLE), RoleName.ROLE_ADMIN);
 
 		// Assert
 		assertAll(
@@ -67,7 +65,7 @@ public class JwtServiceUnitTest {
 		// Arrange
 
 		// Act
-		AuthResponse authResponse = jwtService.validateJwt(addBearer(VALID_TOKEN), List.of(RoleName.ROLE_ADMIN));
+		AuthResponse authResponse = jwtService.validateJwt(addBearer(VALID_TOKEN),RoleName.ROLE_ADMIN);
 
 		// Assert
 		assertAll(

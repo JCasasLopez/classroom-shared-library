@@ -74,7 +74,7 @@ public abstract class AuthenticationFilterBase extends OncePerRequestFilter {
 		// The user info (email and id) will be needed further on, to send notifications, search booking 
 		// and watch alert history, etc, so it has to be kept at hand.
 		UserInfo userInfo = validationResult.userInfo();
-		UserContext.setContext(userInfo.email(), userInfo.idUser());
+		UserContext.setContext(userInfo.email(), userInfo.idUser(), userInfo.role());
 
 		try {
 			filterChain.doFilter(request, response);

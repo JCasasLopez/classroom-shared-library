@@ -1,8 +1,6 @@
 package dev.jcasaslopez.classroom.shared.security;
 
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
 
 import dev.jcasaslopez.classroom.shared.enums.RoleName;
 import dev.jcasaslopez.classroom.shared.enums.TokenPurpose;
@@ -10,7 +8,7 @@ import dev.jcasaslopez.classroom.shared.enums.TokenPurpose;
 public class GenerateJwt {
 
     // Default values
-    private final List<String> roles = new ArrayList<>(List.of(RoleName.ROLE_USER.name()));
+    private String role = RoleName.ROLE_USER.name();
     private int idUser = 1;
     private String email = "user@example.com";
     private long expirationTimeMs = TokenPurpose.ACCESS.timeToLive().toMillis();
@@ -22,12 +20,7 @@ public class GenerateJwt {
     }
 
     public GenerateJwt withRoleAdmin() {
-        this.roles.add(RoleName.ROLE_ADMIN.name());
-        return this;
-    }
-
-    public GenerateJwt withRoleSuperAdmin() {
-        this.roles.add(RoleName.ROLE_SUPERADMIN.name());
+        this.role = RoleName.ROLE_ADMIN.name();
         return this;
     }
 
@@ -47,6 +40,6 @@ public class GenerateJwt {
     }
 
     public String build() {
-        return generator.generate(idUser, email, roles, Duration.ofMillis(expirationTimeMs));
+        return generator.generate(idUser, email, role, Duration.ofMillis(expirationTimeMs));
     }
 }
